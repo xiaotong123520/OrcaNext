@@ -1,0 +1,24 @@
+name: Build unsigned iOS IPA
+on:
+  workflow_dispatch:
+  push:
+    paths: ["App/**", "project.yml", ".github/workflows/build-ipa.yml", "scripts/**"]
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: base64 -D -i scripts/icon.png.b64 -o App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+      - run: xcodegen generate
+      - run: xcodebuild build -project OrcaNext.xcodeproj -scheme OrcaNext -configuration Release -sdk iphoneos -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO
+      - name: Package IPA
+        run: |
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/OrcaNext.app"
+          rm -rf build/Payload && mkdir -p build/Payload
+          ditto "$APP_PATH" build/Payload/OrcaNext.app
+          (cd build && /usr/bin/zip -qry OrcaNext-unsigned.ipa Payload)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OrcaNext-unsigned-IPA
+          path: build/OrcaNext-unsigned.ipa
